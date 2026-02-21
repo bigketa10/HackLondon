@@ -17,12 +17,14 @@ def run_vision():
         gray = cv2.cvtColor(diff, cv2.COLOR_BGR2GRAY)
         blur = cv2.GaussianBlur(gray, (5,5), 0)
         _, thresh = cv2.threshold(blur, 25, 255, cv2.THRESH_BINARY)
-        
-        # If pixels changed significantly, tell the MCU
-        if thresh.sum() > 80000:
+
+        # Camera feed being alive means phone is at the dock (owner left without it)
+        # Motion above threshold = intruder → SENTRY_CAM mode
+        if thresh.sum() > 500000:
+            board.set("mode", 2)    # SENTRY_CAM: phone left, intruder detected
             board.set("threat", 1)
         else:
-            board.set("threat", 0)
+            board.set("threat", 0)  # No motion — proximity.py controls mode
 
         frame1 = frame2
         _, frame2 = cap.read()

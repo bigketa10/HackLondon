@@ -18,7 +18,10 @@ const int ECHO_PIN = 10;
 const int BUZZER_PIN = 3;
 
 // Global State (updated by Linux via Bridge)
-int currentMode = 0;   // 0 = WORK, 1 = SENTRY
+// Mode 0 = WORK       (you are at desk, phone docked)
+// Mode 1 = SENTRY_BT  (you left WITH phone, BT dropped, servo patrols)
+// Mode 2 = SENTRY_CAM (phone left at dock, camera detects intruder)
+int currentMode = 0;
 int threatLevel = 0;   // 0 = SAFE, 1 = INTRUDER
 
 // LED Matrix faces — 12x8 grid, 3x uint32_t = 96 bits, row-major MSB-first
@@ -42,6 +45,7 @@ const uint32_t angry[] = { 0x00060610, 0x80001F82, 0x04000000 };
 const uint32_t scan[]  = { 0x000000FF, 0xFFFF0000, 0x00000000 };
 
 void setup() {
+  Serial.begin(9600);
   Bridge.begin();
   matrix.begin();
   pinMode(SERVO_PIN, OUTPUT);
@@ -56,17 +60,23 @@ void setup() {
 
 void loop() {
   Bridge.update(); // Sync with Linux side
+  Serial.println(getDistance()); // DEBUG: print distance in cm
 
   if (currentMode == 0) {
-    // WORK MODE: Watch the phone dock
+    // WORK MODE: you are at desk, phone should be docked
     servoWrite(90);
     matrix.loadFrame(happy);
     if (getDistance() > 10) triggerDistractionAlarm();
-  } 
-  else {
-    // SENTRY MODE: Patrol and check Linux for threat
+  }
+  else if (currentMode == 1) {
+    // SENTRY_BT: you left WITH your phone — servo patrols as deterrent
     patrol();
+  }
+  else if (currentMode == 2) {
+    // SENTRY_CAM: phone left at dock, camera watching — intruder detected
+    servoWrite(90); // face the door/room
     if (threatLevel == 1) triggerIntruderAlarm();
+    else matrix.loadFrame(scan); // scanning expression while watching
   }
 }
 
