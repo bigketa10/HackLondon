@@ -64,3 +64,24 @@ void patrol() {
   matrix.loadFrame(scan);
   delay(20);
 }
+
+// Passive buzzer: tone() drives the frequency the buzzer needs to vibrate
+void triggerDistractionAlarm() {
+  matrix.loadFrame(angry);
+  for (int i = 0; i < 3; i++) {
+    tone(BUZZER_PIN, 1000); // 1kHz beep
+    delay(200);
+    noTone(BUZZER_PIN);
+    delay(200);
+  }
+}
+
+void triggerIntruderAlarm() {
+  matrix.loadFrame(angry);
+  for (int i = 0; i < 6; i++) {
+    tone(BUZZER_PIN, 2500); // Higher pitch for intruder alert
+    delay(100);
+    noTone(BUZZER_PIN);
+    delay(100);
+  }
+}
