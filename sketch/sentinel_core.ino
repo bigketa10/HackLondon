@@ -28,8 +28,8 @@ void setup() {
   pinMode(BUZZER_PIN, OUTPUT);
 
   // Allow Linux (Python) to write these variables to the MCU
-  Bridge.bind("mode",   [](int m) { currentMode  = m; });
-  Bridge.bind("threat", [](int t) { threatLevel  = t; });
+  Bridge.provide("mode",   [](int m) { currentMode  = m; });
+  Bridge.provide("threat", [](int t) { threatLevel  = t; });
 }
 
 void loop() {
