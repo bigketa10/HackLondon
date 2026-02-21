@@ -7,9 +7,13 @@ Arduino_LED_Matrix matrix;
 const int SERVO_PIN = 6;
 void servoWrite(int angle) {
   int pulseUs = map(angle, 0, 180, 544, 2400);
-  digitalWrite(SERVO_PIN, HIGH);
-  delayMicroseconds(pulseUs);
-  digitalWrite(SERVO_PIN, LOW);
+  // Pulse 25 times (~500ms) to hold position reliably
+  for (int i = 0; i < 25; i++) {
+    digitalWrite(SERVO_PIN, HIGH);
+    delayMicroseconds(pulseUs);
+    digitalWrite(SERVO_PIN, LOW);
+    delay(20);
+  }
 }
 
 // Define Pins
@@ -60,7 +64,6 @@ void setup() {
 
 void loop() {
   Bridge.update(); // Sync with Linux side
-  Serial.println(getDistance()); // DEBUG: print distance in cm
 
   if (currentMode == 0) {
     // WORK MODE: you are at desk, phone should be docked

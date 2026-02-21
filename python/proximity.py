@@ -12,7 +12,6 @@ class FakeBoard:
     def set(self, key, val): print(f"[Bridge] {key} = {val}")
 board = FakeBoard()
 # board = Bridge()
-
 MY_PHONE_MAC = os.getenv("PHONE_MAC")  # Set in .env file (not committed to git)
 
 def get_rssi(mac):
