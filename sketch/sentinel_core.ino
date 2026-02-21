@@ -21,10 +21,25 @@ const int BUZZER_PIN = 3;
 int currentMode = 0;   // 0 = WORK, 1 = SENTRY
 int threatLevel = 0;   // 0 = SAFE, 1 = INTRUDER
 
-// Hex Codes for LED Matrix Faces
-const uint32_t happy[] = { 0x19801980, 0x00000000, 0x0001ce00 };
-const uint32_t angry[] = { 0x24002400, 0x18001800, 0x0001ce00 };
-const uint32_t scan[]  = { 0x00000000, 0x1fffe000, 0x00000000 };
+// LED Matrix faces — 12x8 grid, 3x uint32_t = 96 bits, row-major MSB-first
+//
+// Happy face:
+//   Row1: ..OO....OO..   (eyes)
+//   Row2: ..OO....OO..   (eyes)
+//   Row4: .O........O.   (smile edges)
+//   Row5: ..O......O..   (smile curve)
+//   Row6: ...OOOOOO...   (smile bottom)
+const uint32_t happy[] = { 0x00030630, 0x60004022, 0x041F8000 };
+
+// Angry face:
+//   Row1: .OO......OO.   (angry brows slanted inward)
+//   Row2: ...O....O...   (eyes)
+//   Row4: ...OOOOOO...   (flat mouth top)
+//   Row5: ..O......O..   (frown sides)
+const uint32_t angry[] = { 0x00060610, 0x80001F82, 0x04000000 };
+
+// Scan face: two solid rows across the middle (rows 2 & 3)
+const uint32_t scan[]  = { 0x000000FF, 0xFFFF0000, 0x00000000 };
 
 void setup() {
   Bridge.begin();
