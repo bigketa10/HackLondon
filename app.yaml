@@ -1,0 +1,9 @@
+name: StudySentinel
+version: 1.0.0
+services:
+  surveillance:
+    path: python/surveillance.py
+    restart: always
+  proximity:
+    path: python/proximity.py
+    restart: always

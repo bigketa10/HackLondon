@@ -1,0 +1,66 @@
+#include <Arduino_RouterBridge.h>
+#include <Arduino_LED_Matrix.h>
+#include <Servo.h>
+
+Arduino_LED_Matrix matrix;
+Servo neck;
+
+// Define Pins
+const int TRIG_PIN = 9;
+const int ECHO_PIN = 10;
+const int BUZZER_PIN = 3;
+
+// Global State (updated by Linux via Bridge)
+int currentMode = 0;   // 0 = WORK, 1 = SENTRY
+int threatLevel = 0;   // 0 = SAFE, 1 = INTRUDER
+
+// Hex Codes for LED Matrix Faces
+const uint32_t happy[] = { 0x19801980, 0x00000000, 0x0001ce00 };
+const uint32_t angry[] = { 0x24002400, 0x18001800, 0x0001ce00 };
+const uint32_t scan[]  = { 0x00000000, 0x1fffe000, 0x00000000 };
+
+void setup() {
+  Bridge.begin();
+  matrix.begin();
+  neck.attach(6);
+  pinMode(TRIG_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+  pinMode(BUZZER_PIN, OUTPUT);
+
+  // Register variables so Linux can change them
+  Bridge.provide("mode", currentMode);
+  Bridge.provide("threat", threatLevel);
+}
+
+void loop() {
+  Bridge.update(); // Sync with Linux side
+
+  if (currentMode == 0) {
+    // WORK MODE: Watch the phone dock
+    neck.write(90); 
+    matrix.loadFrame(happy);
+    if (getDistance() > 10) triggerDistractionAlarm();
+  } 
+  else {
+    // SENTRY MODE: Patrol and check Linux for threat
+    patrol();
+    if (threatLevel == 1) triggerIntruderAlarm();
+  }
+}
+
+long getDistance() {
+  digitalWrite(TRIG_PIN, LOW); delayMicroseconds(2);
+  digitalWrite(TRIG_PIN, HIGH); delayMicroseconds(10);
+  digitalWrite(TRIG_PIN, LOW);
+  return pulseIn(ECHO_PIN, HIGH) * 0.034 / 2;
+}
+
+void patrol() {
+  static int angle = 45;
+  static int step = 2;
+  angle += step;
+  if (angle <= 45 || angle >= 135) step *= -1;
+  neck.write(angle);
+  matrix.loadFrame(scan);
+  delay(20);
+}
