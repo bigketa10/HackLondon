@@ -1,6 +1,7 @@
 import os
 import time
-from bluetooth import ble  # Standard on Uno Q Linux
+import subprocess
+import bluetooth
 # from arduino_bridge import Bridge
 from dotenv import load_dotenv
 
@@ -14,24 +15,44 @@ board = FakeBoard()
 
 MY_PHONE_MAC = os.getenv("PHONE_MAC")  # Set in .env file (not committed to git)
 
+def get_rssi(mac):
+    """Use hcitool to get signal strength of a nearby BT device."""
+    try:
+        result = subprocess.run(
+            ["hcitool", "rssi", mac],
+            capture_output=True, text=True, timeout=5
+        )
+        # Output: "RSSI return value: -55"
+        for part in result.stdout.split():
+            try:
+                val = int(part)
+                return val
+            except ValueError:
+                continue
+    except Exception:
+        pass
+    return None
+
 def scan_for_owner():
     while True:
-        devices = ble.discover(duration=2)
-        found = False
-        for d in devices:
-            if d.address == MY_PHONE_MAC:
-                print(f"Phone seen — RSSI: {d.rssi} dBm")
-                # Stronger than -75dBm means phone (and you) are at the desk
-                if d.rssi > -75:
-                    found = True
-                    break
+        # Scan for classic BT devices
+        nearby = bluetooth.discover_devices(duration=2, flush_cache=True)
+        found = MY_PHONE_MAC.upper() in [d.upper() for d in nearby]
 
         if found:
-            board.set("mode", 0)  # WORK: you are at desk with phone
-            print(f"Phone found — WORK mode")
+            rssi = get_rssi(MY_PHONE_MAC)
+            print(f"Phone found — RSSI: {rssi} dBm")
+            # If RSSI available use it, otherwise treat presence as at-desk
+            if rssi is None or rssi > -75:
+                board.set("mode", 0)  # WORK: you are at desk with phone
+                print("→ WORK mode")
+            else:
+                board.set("mode", 1)  # Too far despite being visible
+                print("→ SENTRY_BT mode (weak signal)")
         else:
             board.set("mode", 1)  # SENTRY_BT: you left WITH your phone
-            print(f"Phone not found — SENTRY_BT mode")
+            print("Phone not found — SENTRY_BT mode")
+
         time.sleep(1)
 
 if __name__ == "__main__":
