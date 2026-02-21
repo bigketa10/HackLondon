@@ -1,9 +1,16 @@
 #include <Arduino_RouterBridge.h>
 #include <Arduino_LED_Matrix.h>
-#include <PWMServo.h>
 
 Arduino_LED_Matrix matrix;
-PWMServo neck;
+
+// Software servo — no library needed, works on any platform
+const int SERVO_PIN = 6;
+void servoWrite(int angle) {
+  int pulseUs = map(angle, 0, 180, 544, 2400);
+  digitalWrite(SERVO_PIN, HIGH);
+  delayMicroseconds(pulseUs);
+  digitalWrite(SERVO_PIN, LOW);
+}
 
 // Define Pins
 const int TRIG_PIN = 9;
@@ -22,7 +29,7 @@ const uint32_t scan[]  = { 0x00000000, 0x1fffe000, 0x00000000 };
 void setup() {
   Bridge.begin();
   matrix.begin();
-  neck.attach(6);
+  pinMode(SERVO_PIN, OUTPUT);
   pinMode(TRIG_PIN, OUTPUT);
   pinMode(ECHO_PIN, INPUT);
   pinMode(BUZZER_PIN, OUTPUT);
@@ -37,7 +44,7 @@ void loop() {
 
   if (currentMode == 0) {
     // WORK MODE: Watch the phone dock
-    neck.write(90); 
+    servoWrite(90);
     matrix.loadFrame(happy);
     if (getDistance() > 10) triggerDistractionAlarm();
   } 
@@ -60,7 +67,7 @@ void patrol() {
   static int step = 2;
   angle += step;
   if (angle <= 45 || angle >= 135) step *= -1;
-  neck.write(angle);
+  servoWrite(angle);
   matrix.loadFrame(scan);
   delay(20);
 }
