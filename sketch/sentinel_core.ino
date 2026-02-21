@@ -1,9 +1,9 @@
 #include <Arduino_RouterBridge.h>
 #include <Arduino_LED_Matrix.h>
-#include <Servo.h>
+#include <PWMServo.h>
 
 Arduino_LED_Matrix matrix;
-Servo neck;
+PWMServo neck;
 
 // Define Pins
 const int TRIG_PIN = 9;
