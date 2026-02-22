@@ -1,53 +1,62 @@
+import asyncio
+import threading
 import time
-import os
-import time
-import subprocess
-import proximity
-#import bluetooth
-# from dotenv import load_dotenv
-# from arduino.app_utils import *
+from bleak import BleakScanner
+from arduino.app_utils import App
 
-#load_dotenv()
-print("Hello world!")
+# --- Configuration ---
+MY_PHONE_NAME = "SENTRY_KEY"
 
+class FakeBoard:
+    def set(self, key, val): 
+        print(f"[Bridge] {key} = {val}")
 
-# def loop():
-#     """This function is called repeatedly by the App framework."""
-#     # You can replace this with any code you want your App to run repeatedly.
-#     time.sleep(10)
+board = FakeBoard()
 
-# # Fake Bridge for testing — replace with Bridge() when deploying
-# #class FakeBoard:
-# #    def set(self, key, val): print(f"[Bridge] {key} = {val}")
-# #board = FakeBoard()
-# #board = Bridge()
+async def scan_task():
+    """Background task that handles the Bluetooth scanning logic."""
+    print(f"Starting Sentry Mode. Looking for: '{MY_PHONE_NAME}'...")
+    while True:
+        try:
+            # Short timeout to keep the loop responsive
+            devices = await BleakScanner.discover(timeout=3.0, return_adv=True)
+            
+            found = False
+            for address, (device, adv_data) in devices.items():
+                name = device.name or adv_data.local_name or ""
+                if name == MY_PHONE_NAME:
+                    found = True
+                    break
 
-# MY_PHONE_MAC = os.getenv("PHONE_MAC", "14:E0:1D:E7:A2:C5")  # Set in .env file (not committed to git)
+            if found:
+                board.set("mode", 0)  
+                print(">>> Phone found — WORK mode")
+            else:
+                board.set("mode", 1)  
+                print("--- Phone not found — SENTRY_BT mode")
+                
+        except Exception as e:
+            print(f"Bluetooth Error: {e}")
 
-# def scan_for_owner():
-#     while True:
-#         # Scan for classic BT devices
-#         nearby = bluetooth.discover_devices(duration=2, flush_cache=True)
-#         found = MY_PHONE_MAC.upper() in [d.upper() for d in nearby]
+        await asyncio.sleep(2)
 
-#         if found:
-#             rssi = get_rssi(MY_PHONE_MAC)
-#             print(f"Phone found — RSSI: {rssi} dBm")
-#             # If RSSI available use it, otherwise treat presence as at-desk
-#             if rssi is None or rssi > -5:
-#                 Bridge.notify("mode", 0)  # WORK: you are at desk with phone
-#                 print("→ WORK mode")
-#             else:
-#                 Bridge.notify("mode", 1)  # Too far despite being visible
-#                 print("→ SENTRY_BT mode (weak signal)")
-#         else:
-#             Bridge.notify("mode", 1)  # SENTRY_BT: you left WITH your phone
-#             print("Phone not found — SENTRY_BT mode")
+def start_async_loop(loop):
+    """Function to run the asyncio loop in a separate thread."""
+    asyncio.set_event_loop(loop)
+    loop.run_until_complete(scan_task())
 
-#         time.sleep(1)
+# Create a new event loop for the background thread
+new_loop = asyncio.new_event_loop()
+t = threading.Thread(target=start_async_loop, args=(new_loop,), daemon=True)
+t.start()
 
-# if __name__ == "__main__":
-#     scan_for_owner()
+def loop():
+    """This function is called repeatedly by the Arduino App framework."""
+    # You can add other periodic logic here if needed
+    # We use a small sleep so we don't hog the CPU
+    time.sleep(1)
 
-# # See: https://docs.arduino.cc/software/app-lab/tutorials/getting-started/#app-run
-# App.run(user_loop=loop)
+if __name__ == "__main__":
+    print("Initializing App...")
+    # This call is blocking and starts the Arduino App lifecycle
+    App.run(user_loop=loop)
