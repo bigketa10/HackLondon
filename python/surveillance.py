@@ -1,9 +1,9 @@
 import cv2
-from bridge import Bridge
-# Connect to the Arduino side
 
-#board = Bridge()
-video_url = "http://10.71.34.230:8080/video"
+class FakeBoard:
+    def set(self, key, val): print(f"[Bridge] {key} = {val}")
+board = FakeBoard()
+video_url = "http://#inputip/video"
 
 cap = cv2.VideoCapture(video_url)
 _, frame1 = cap.read()
@@ -19,15 +19,13 @@ def run_vision():
         _, thresh = cv2.threshold(blur, 25, 255, cv2.THRESH_BINARY)
         
         # If pixels changed significantly, tell the MCU
-        if thresh.sum() > 80000:
-            Bridge.notify("threat", 1)
+        if thresh.sum() > 5000000:
+            board.set("threat", 1)
         else:
-            Bridge.notify("threat", 0)
+            board.set("threat", 0)
 
         frame1 = frame2
         _, frame2 = cap.read()
 
 if __name__ == "__main__":
     run_vision()
-
-App.run(user_loop=loop)
