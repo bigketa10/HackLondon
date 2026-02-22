@@ -2,17 +2,18 @@ import os
 import time
 import subprocess
 import bluetooth
-# from arduino_bridge import Bridge
 from dotenv import load_dotenv
+from bridge import Bridge
 
 load_dotenv()
 
 # Fake Bridge for testing — replace with Bridge() when deploying
-class FakeBoard:
-    def set(self, key, val): print(f"[Bridge] {key} = {val}")
-board = FakeBoard()
-# board = Bridge()
-MY_PHONE_MAC = os.getenv("PHONE_MAC")  # Set in .env file (not committed to git)
+#class FakeBoard:
+#    def set(self, key, val): print(f"[Bridge] {key} = {val}")
+#board = FakeBoard()
+#board = Bridge()
+
+MY_PHONE_MAC = os.getenv("PHONE_MAC", "14:E0:1D:E7:A2:C5")  # Set in .env file (not committed to git)
 
 def get_rssi(mac):
     """Use hcitool to get signal strength of a nearby BT device."""
@@ -42,17 +43,19 @@ def scan_for_owner():
             rssi = get_rssi(MY_PHONE_MAC)
             print(f"Phone found — RSSI: {rssi} dBm")
             # If RSSI available use it, otherwise treat presence as at-desk
-            if rssi is None or rssi > -75:
-                board.set("mode", 0)  # WORK: you are at desk with phone
+            if rssi is None or rssi > -5:
+                Bridge.notify("mode", 0)  # WORK: you are at desk with phone
                 print("→ WORK mode")
             else:
-                board.set("mode", 1)  # Too far despite being visible
+                Bridge.notify("mode", 1)  # Too far despite being visible
                 print("→ SENTRY_BT mode (weak signal)")
         else:
-            board.set("mode", 1)  # SENTRY_BT: you left WITH your phone
+            Bridge.notify("mode", 1)  # SENTRY_BT: you left WITH your phone
             print("Phone not found — SENTRY_BT mode")
 
         time.sleep(1)
 
 if __name__ == "__main__":
     scan_for_owner()
+
+App.run(user_loop=loop)
