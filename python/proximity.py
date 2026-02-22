@@ -1,33 +1,33 @@
-import cv2
-from bridge import Bridge
-# Connect to the Arduino side
+import os
+import time
+import bluetooth
+# from arduino_bridge import Bridge
+from dotenv import load_dotenv
 
-#board = Bridge()
-video_url = "http://10.71.34.230:8080/video"
+load_dotenv()
 
-cap = cv2.VideoCapture(video_url)
-_, frame1 = cap.read()
-_, frame2 = cap.read()
+# Fake Bridge for testing — replace with Bridge() when deploying
+class FakeBoard:
+    def set(self, key, val): print(f"[Bridge] {key} = {val}")
+board = FakeBoard()
+# board = Bridge()
+MY_PHONE_MAC = os.getenv("PHONE_MAC")  # Set in .env file (not committed to git)
 
-def run_vision():
-    global frame1, frame2
-    while cap.isOpened():
-        # Find difference between frames (Motion Detection)
-        diff = cv2.absdiff(frame1, frame2)
-        gray = cv2.cvtColor(diff, cv2.COLOR_BGR2GRAY)
-        blur = cv2.GaussianBlur(gray, (5,5), 0)
-        _, thresh = cv2.threshold(blur, 25, 255, cv2.THRESH_BINARY)
-        
-        # If pixels changed significantly, tell the MCU
-        if thresh.sum() > 80000:
-            Bridge.notify("threat", 1)
+def scan_for_owner():
+    while True:
+        # Short duration = only detects strong (close) signals
+        # Increase duration to extend range, decrease to shrink it
+        nearby = bluetooth.discover_devices(duration=2, flush_cache=True)
+        found = MY_PHONE_MAC.upper() in [d.upper() for d in nearby]
+
+        if found:
+            board.set("mode", 0)  # WORK: you are at desk with phone
+            print("Phone found — WORK mode")
         else:
-            Bridge.notify("threat", 0)
+            board.set("mode", 1)  # SENTRY_BT: you left WITH your phone
+            print("Phone not found — SENTRY_BT mode")
 
-        frame1 = frame2
-        _, frame2 = cap.read()
+        time.sleep(1)
 
-if __name__ == "__main__":
-    run_vision()
-
-App.run(user_loop=loop)
+if __name__ == "_main_":
+    scan_for_owner()
