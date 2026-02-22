@@ -1,0 +1,112 @@
+// --- SAFE ESP32-C3 PINS ---
+const int SERVO_PIN = 3; 
+const int TRIG_PIN = 4;
+const int ECHO_PIN = 5;
+const int BUZZER_PIN = 6;
+
+// Global State
+int currentMode = 0; // 0 = WORK, 1 = PATROL, 2 = SENTRY
+int threatLevel = 0; // 0 = SAFE, 1 = INTRUDER
+
+// --- CUSTOM BEEP FUNCTION (Replaces tone()) ---
+void beep(int pin, int frequency, int duration_ms) {
+  int period = 1000000L / frequency;
+  int pulse = period / 2;
+  for (long i = 0; i < duration_ms * 1000L; i += period) {
+    digitalWrite(pin, HIGH);
+    delayMicroseconds(pulse);
+    digitalWrite(pin, LOW);
+    delayMicroseconds(pulse);
+  }
+}
+
+// --- SERVO FUNCTION ---
+void servoWrite(int angle) {
+  int pulseUs = map(angle, 0, 180, 544, 2400);
+  for (int i = 0; i < 25; i++) {
+    digitalWrite(SERVO_PIN, HIGH);
+    delayMicroseconds(pulseUs);
+    digitalWrite(SERVO_PIN, LOW);
+    delay(20);
+  }
+}
+
+// --- SENSOR FUNCTIONS ---
+long getDistance() {
+  digitalWrite(TRIG_PIN, LOW); delayMicroseconds(2);
+  digitalWrite(TRIG_PIN, HIGH); delayMicroseconds(10);
+  digitalWrite(TRIG_PIN, LOW);
+  return pulseIn(ECHO_PIN, HIGH) * 0.034 / 2;
+}
+
+void triggerDistractionAlarm() {
+  Serial.println("Face: ANGRY - Distraction Alarm!");
+  for (int i = 0; i < 3; i++) {
+    beep(BUZZER_PIN, 1000, 200); 
+    delay(200);
+  }
+}
+
+void triggerIntruderAlarm() {
+  Serial.println("Face: ANGRY - INTRUDER ALARM!");
+  for (int i = 0; i < 6; i++) {
+    beep(BUZZER_PIN, 2500, 100); 
+    delay(100);
+  }
+}
+
+void patrol() {
+  static int angle = 45;
+  static int step = 5; 
+  angle += step;
+  if (angle <= 45 || angle >= 135) step *= -1;
+  servoWrite(angle);
+  Serial.println("Face: SCANNING");
+}
+
+// --- SETUP ---
+void setup() {
+  Serial.begin(115200);
+  delay(4000);
+  pinMode(SERVO_PIN, OUTPUT);
+  pinMode(TRIG_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+  pinMode(BUZZER_PIN, OUTPUT);
+
+  // Print instructions to the Serial Monitor
+  Serial.println("\n--- Desk Sentry Initialized ---");
+  Serial.println("Type '0' for WORK mode");
+  Serial.println("Type '1' for PATROL mode");
+  Serial.println("Type '2' for SENTRY mode");
+  Serial.println("Type 'T' to trigger INTRUDER threat");
+  Serial.println("Type 'S' to set SAFE (cancel threat)");
+  Serial.println("-------------------------------");
+}
+
+// --- MAIN LOOP ---
+void loop() {
+  // Check for incoming commands from the Serial Monitor
+  if (Serial.available() > 0) {
+    char cmd = Serial.read();
+    if (cmd == '0') { currentMode = 0; Serial.println("Switched to: WORK MODE"); }
+    if (cmd == '1') { currentMode = 1; Serial.println("Switched to: PATROL MODE"); }
+    if (cmd == '2') { currentMode = 2; Serial.println("Switched to: SENTRY MODE"); }
+    if (cmd == 'T' || cmd == 't') { threatLevel = 1; Serial.println("Threat Level: INTRUDER!"); }
+    if (cmd == 'S' || cmd == 's') { threatLevel = 0; Serial.println("Threat Level: SAFE"); }
+  }
+
+  // Execute the current mode
+  if (currentMode == 0) {
+    servoWrite(90);
+    if (getDistance() > 10) triggerDistractionAlarm();
+  } 
+  else if (currentMode == 1) {
+    patrol();
+  } 
+  else if (currentMode == 2) {
+    servoWrite(90);
+    if (threatLevel == 1) triggerIntruderAlarm();
+  }
+  
+  delay(10); 
+}
